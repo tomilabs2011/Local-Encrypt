@@ -14,6 +14,7 @@ struct SettingsView: View {
     }
 }
 
+@MainActor
 private func prefBinding<T>(_ model: AppModel, _ key: WritableKeyPath<Preferences, T>) -> Binding<T> {
     Binding(
         get: { model.config.preferences[keyPath: key] },

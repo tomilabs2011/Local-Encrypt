@@ -16,10 +16,17 @@ enum Clipboard {
         #endif
     }
 
-    static func write(_ text: String) -> Bool {
+    /// Copies text. With `sensitive`, the item is marked concealed (nspasteboard.org convention)
+    /// so clipboard history managers do not record it.
+    static func write(_ text: String, sensitive: Bool = false) -> Bool {
         #if os(macOS)
-        NSPasteboard.general.clearContents()
-        return NSPasteboard.general.setString(text, forType: .string)
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        let ok = pb.setString(text, forType: .string)
+        if sensitive {
+            pb.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        }
+        return ok
         #else
         return false
         #endif
@@ -125,7 +132,7 @@ struct TextDecrypt: ParsableCommand {
                 try LocalEncryptor.decrypt(text: input, credentials: creds)
             }
             if copy {
-                guard Clipboard.write(text) else { throw LocalEncryptError.unsupportedPlatform("clipboard") }
+                guard Clipboard.write(text, sensitive: true) else { throw LocalEncryptError.unsupportedPlatform("clipboard") }
                 Term.success("Decrypted message copied to the clipboard.")
             } else {
                 Term.out(text)

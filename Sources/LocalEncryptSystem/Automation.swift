@@ -132,8 +132,11 @@ public final class AutomationEngine: @unchecked Sendable {
         }
     }
 
-    /// Locks every disk and vault whose rule asks for it.
-    public func lockEverything(reason: String, onlyRules: Bool = true) {
+    /// Locks every disk and vault whose rule asks for it (or all of them, with `onlyRules: false`).
+    /// Returns how many could not be locked (each failure is also logged).
+    @discardableResult
+    public func lockEverything(reason: String, onlyRules: Bool = true) -> Int {
+        var failures = 0
         let config = store.load()
         if let volumes = try? disks.listVolumes(includeInternal: false) {
             for v in volumes where v.isEncrypted && !v.isLocked {
@@ -143,6 +146,7 @@ public final class AutomationEngine: @unchecked Sendable {
                     try disks.lock(v, force: false)
                     log(.info, "Locked “\(v.name)” because \(reason).")
                 } catch {
+                    failures += 1
                     log(.error, "Could not lock “\(v.name)”: \(error.localizedDescription)")
                 }
             }
@@ -154,10 +158,12 @@ public final class AutomationEngine: @unchecked Sendable {
                 try vaults.close(url, force: false)
                 log(.info, "Closed vault “\(vault.name)” because \(reason).")
             } catch {
+                failures += 1
                 log(.error, "Could not close vault “\(vault.name)”: \(error.localizedDescription)")
             }
         }
         onStateChange?()
+        return failures
     }
 
     func checkIdle() {

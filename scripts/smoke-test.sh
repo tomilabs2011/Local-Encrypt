@@ -87,6 +87,21 @@ printf 'data' | "$LENC" encrypt - --password-file pw.txt --strength fast -o stdi
 
 "$LENC" password generate --length 32 | grep -E '^.{32}$' >/dev/null && pass "password generator" || fail "password generator"
 "$LENC" config set strength strong >/dev/null 2>&1 && "$LENC" config show | grep "strong" >/dev/null && pass "config" || fail "config"
+"$LENC" config set app-lock-minutes 5 >/dev/null 2>&1 && "$LENC" config show | grep -E "app-lock-minutes +5" >/dev/null && pass "config app-lock-minutes" || fail "config app-lock-minutes"
+! "$LENC" config set app-lock-minutes forever >/dev/null 2>&1 && pass "config rejects invalid values" || fail "config rejects invalid values"
 "$LENC" log | grep "Encrypted" >/dev/null && pass "activity log" || fail "activity log"
+
+# Recovery keys work however they are typed.
+RK="$("$LENC" password generate --recovery)"
+printf 'recover me' > rk.txt
+printf '%s\n' "$RK" > rk-pass.txt
+"$LENC" encrypt rk.txt --password-file rk-pass.txt --strength fast --allow-weak -q \
+  && printf '%s\n' "$(echo "$RK" | tr 'A-Z' 'a-z' | tr -d '-')" > rk-typed.txt \
+  && [[ "$("$LENC" decrypt rk.txt.lenc --password-file rk-typed.txt --no-keychain --no-prompt -o -)" == "recover me" ]] \
+  && pass "recovery key typed loosely" || fail "recovery key typed loosely"
+
+if [[ "$(uname)" == "Darwin" ]]; then
+  "$LENC" lock >/dev/null 2>&1 && pass "lock everything (nothing to lock)" || fail "lock everything (nothing to lock)"
+fi
 
 echo "All smoke tests passed."

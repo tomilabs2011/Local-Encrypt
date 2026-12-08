@@ -8,7 +8,7 @@ struct Lenc: ParsableCommand {
     static var platformGroups: [CommandGroup] {
         #if os(macOS)
         return [
-            CommandGroup(name: "Vaults & disks (macOS)", subcommands: [VaultCommand.self, DiskCommand.self]),
+            CommandGroup(name: "Vaults & disks (macOS)", subcommands: [VaultCommand.self, DiskCommand.self, LockAll.self]),
             CommandGroup(name: "Automation (macOS)", subcommands: [WatchCommand.self, AgentCommand.self]),
         ]
         #else
@@ -63,6 +63,7 @@ enum Overview {
         Term.out("  lenc vault create ~/Private     " + d("an encrypted drive in a single file"))
         Term.out("  lenc disk list                  " + d("encrypt / unlock / auto-unlock external disks"))
         Term.out("  lenc watch add <folder>         " + d("auto-encrypt anything dropped in a folder"))
+        Term.out("  lenc lock                       " + d("lock every encrypted disk and close every vault now"))
         #endif
         Term.out()
         Term.out(b("Learn more"))
@@ -309,6 +310,7 @@ struct Guide: ParsableCommand {
               lenc disk erase-encrypt disk4 --name Safe ERASE a FAT/exFAT disk as encrypted APFS
               lenc disk unlock "Backup" / lenc disk lock --all
               lenc disk auto "Backup" --unlock on       unlock automatically whenever it is plugged in
+              lenc lock                                 lock every disk and close every vault right now
             For your Mac's internal disk use FileVault (System Settings › Privacy & Security).
             """
         case .automation:

@@ -19,6 +19,9 @@ struct ConfigCommand: ParsableCommand {
           lock-on-screen-lock on | off
           offer-encrypt-disks on | off   (offer to encrypt unencrypted external disks)
           activity-log        on | off   (record operations — never contents or secrets)
+          app-lock            on | off   (require Touch ID / password to open the app)
+          app-lock-minutes    N          (re-lock the app after N idle minutes, 0 = never)
+          menu-bar            on | off   (show the app's menu bar icon)
 
         EXAMPLES
           lenc config show
@@ -43,6 +46,9 @@ struct ConfigShow: ParsableCommand {
         Term.out("lock-on-screen-lock \(onoff(p.lockOnScreenLock))")
         Term.out("offer-encrypt-disks \(onoff(p.offerToEncryptNewDisks))")
         Term.out("activity-log        \(onoff(p.keepActivityLog))")
+        Term.out("app-lock            \(onoff(p.requireAuthenticationToOpenApp))")
+        Term.out("app-lock-minutes    \(p.appLockAfterIdleMinutes)")
+        Term.out("menu-bar            \(onoff(p.showMenuBarIcon))")
         Term.out()
         Term.out(Term.style("\(c.contacts.count) contacts · \(c.vaults.count) vaults · \(c.diskRules.count) disk rules · \(c.watchFolders.count) watch folders", .dim))
     }
@@ -80,6 +86,11 @@ struct ConfigSet: ParsableCommand {
                 case "lock-on-screen-lock": c.preferences.lockOnScreenLock = try bool()
                 case "offer-encrypt-disks": c.preferences.offerToEncryptNewDisks = try bool()
                 case "activity-log": c.preferences.keepActivityLog = try bool()
+                case "app-lock": c.preferences.requireAuthenticationToOpenApp = try bool()
+                case "app-lock-minutes":
+                    guard let n = Int(value), (0...1440).contains(n) else { throw ValidationError("Use a number of minutes from 0 to 1440.") }
+                    c.preferences.appLockAfterIdleMinutes = n
+                case "menu-bar": c.preferences.showMenuBarIcon = try bool()
                 default: throw ValidationError("Unknown preference “\(key)”. See `lenc config --help`.")
                 }
             }
@@ -909,6 +920,57 @@ struct AgentStatus: ParsableCommand {
     func run() throws {
         Term.out("Installed: \(LaunchAgent.isInstalled ? "yes" : "no")")
         Term.out("Running:   \(LaunchAgent.isRunning ? "yes" : "no")")
+    }
+}
+#endif
+
+#if os(macOS)
+/// Panic button: the CLI equivalent of the app's “Lock Everything”.
+struct LockAll: ParsableCommand {
+    static let configuration = CommandConfiguration(
+        commandName: "lock",
+        abstract: "Lock every encrypted external disk and close every vault, right now.",
+        discussion: "The same as “Lock Everything” in the app and the menu bar. Problems (for example a file still open on a disk) are reported and the rest is still locked.",
+        aliases: ["lock-all", "panic"]
+    )
+
+    @Flag(name: .shortAndLong, help: "Force unmounting even if files are open (unsaved changes in apps may be lost).")
+    var force = false
+
+    func run() throws {
+        try guarded {
+            var failures = 0
+            var locked = 0
+            for v in try DiskManager.shared.listVolumes(includeInternal: false) where v.isEncrypted && !v.isLocked {
+                do {
+                    try DiskManager.shared.lock(v, force: force)
+                    Term.success("Locked disk “\(v.name)”.")
+                    LencLog.record(.info, "Locked disk “\(v.name)” (lock all)")
+                    locked += 1
+                } catch {
+                    Term.error("Could not lock “\(v.name)”: \(error.localizedDescription)")
+                    failures += 1
+                }
+            }
+            for vault in ConfigurationStore.shared.load().vaults {
+                let url = URL(fileURLWithPath: vault.path)
+                guard VaultManager.shared.status(of: url).isOpen else { continue }
+                do {
+                    try VaultManager.shared.close(url, force: force)
+                    Term.success("Closed vault “\(vault.name)”.")
+                    LencLog.record(.info, "Closed vault “\(vault.name)” (lock all)")
+                    locked += 1
+                } catch {
+                    Term.error("Could not close “\(vault.name)”: \(error.localizedDescription)")
+                    failures += 1
+                }
+            }
+            if locked == 0 && failures == 0 { Term.out("Nothing was unlocked or open.") }
+            if failures > 0 {
+                Term.warn("\(failures) item(s) could not be locked. Close the files that use them, or retry with --force.")
+                throw ExitCode.failure
+            }
+        }
     }
 }
 #endif

@@ -439,7 +439,10 @@ final class AppModel {
             Task { @MainActor in AppModel.shared.record(level, message, source: "app") }
         })
         systemTask("Locked all encrypted disks and closed all vaults.") {
-            engine.lockEverything(reason: "you chose “Lock Everything”", onlyRules: false)
+            let failures = engine.lockEverything(reason: "you chose “Lock Everything”", onlyRules: false)
+            if failures > 0 {
+                throw LocalEncryptError.system("\(failures) disk(s) or vault(s) could not be locked — probably a file on them is still open. See Activity for details.")
+            }
         }
     }
 
