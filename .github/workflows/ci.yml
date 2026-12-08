@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos:
+    name: macOS — build, test, package
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          swift --version
+
+      - name: Build (debug)
+        run: swift build --build-tests
+
+      - name: Unit tests
+        run: swift test --skip-build --skip IntegrationTests
+
+      - name: Integration tests (vaults and disks with real hdiutil/diskutil)
+        run: LOCALENCRYPT_INTEGRATION=1 swift test --skip-build --filter IntegrationTests
+
+      - name: Build app bundle and CLI (release)
+        run: ./scripts/build-app.sh
+
+      - name: CLI smoke test
+        run: ./scripts/smoke-test.sh build/lenc
+
+      - name: App launch check
+        run: ./scripts/launch-check.sh build/LocalEncrypt.app
+
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: LocalEncrypt-macOS
+          path: |
+            build/LocalEncrypt.zip
+            build/lenc
+          if-no-files-found: error
+
+  linux:
+    name: Linux — core engine and CLI
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: swift build --build-tests
+      - name: Unit tests
+        run: swift test --skip-build
+      - name: CLI smoke test
+        run: |
+          swift build -c release --product lenc
+          ./scripts/smoke-test.sh "$(swift build -c release --show-bin-path)/lenc"
