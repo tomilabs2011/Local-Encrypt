@@ -7,6 +7,13 @@ public struct VaultStatus: Hashable, Sendable {
     public var mountPoint: String?
     public var device: String?
     public var exists: Bool
+
+    public init(isOpen: Bool, mountPoint: String?, device: String?, exists: Bool) {
+        self.isOpen = isOpen
+        self.mountPoint = mountPoint
+        self.device = device
+        self.exists = exists
+    }
 }
 
 #if os(macOS)

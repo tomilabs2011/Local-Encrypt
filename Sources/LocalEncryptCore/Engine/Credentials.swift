@@ -76,6 +76,19 @@ public struct DecryptionCredentials: Sendable {
     }
 
     public var isEmpty: Bool { passwords.isEmpty && keyFiles.isEmpty && identities.isEmpty }
+
+    /// The passwords to try: each one as typed, plus — when it looks like a recovery key typed
+    /// with different case, spacing or dashes — its canonical `XXXXX-XXXXX-…` form.
+    var candidatePasswords: [String] {
+        var result: [String] = []
+        for pw in passwords where !pw.isEmpty {
+            if !result.contains(pw) { result.append(pw) }
+            if let canonical = PasswordGenerator.normalizeRecoveryKey(pw), !result.contains(canonical) {
+                result.append(canonical)
+            }
+        }
+        return result
+    }
 }
 
 /// Builds and opens key slots.
@@ -174,7 +187,7 @@ enum KeySlots {
                 if credentials.passwords.isEmpty || (needsKeyFile && credentials.keyFiles.isEmpty) { continue }
                 try params.validate()
                 usableSlotTried = true
-                for pw in credentials.passwords where !pw.isEmpty {
+                for pw in credentials.candidatePasswords {
                     let keyFiles: [KeyFile?] = needsKeyFile ? credentials.keyFiles.map { Optional($0) } : [nil]
                     for kf in keyFiles {
                         let kek = try passwordKEK(password: pw, keyFile: kf, salt: salt, parameters: params)

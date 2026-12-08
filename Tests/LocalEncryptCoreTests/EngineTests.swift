@@ -460,4 +460,13 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(try String(contentsOf: keep, encoding: .utf8), "keep", "symlink targets must not be touched")
         XCTAssertEqual(t.listing(), ["keep.txt"])
     }
+
+    func testRecoveryKeyAcceptsLooseTyping() throws {
+        let recovery = PasswordGenerator.recoveryKey()
+        let sealed = try LocalEncryptor.encrypt(data: Data("secret".utf8), options: fastOptions(passwords: ["correct horse battery staple", recovery]))
+        let typed = recovery.lowercased().replacingOccurrences(of: "-", with: " ")
+        let opened = try LocalEncryptor.decrypt(data: sealed, credentials: DecryptionCredentials(passwords: [typed]))
+        XCTAssertEqual(String(decoding: opened.data, as: UTF8.self), "secret")
+        XCTAssertThrowsError(try LocalEncryptor.decrypt(data: sealed, credentials: DecryptionCredentials(passwords: ["nope"])))
+    }
 }

@@ -28,7 +28,13 @@ public enum KeySlot: Equatable, Sendable {
     /// A slot type from a future version. Preserved verbatim, never usable.
     case unknown(type: UInt8, body: [UInt8])
 
-    static let passwordFlagRequiresKeyFile: UInt8 = 0x01
+    public static let passwordFlagRequiresKeyFile: UInt8 = 0x01
+
+    /// For a password slot: whether a key file is needed together with the password.
+    public var requiresKeyFile: Bool {
+        if case .password(let flags, _, _, _) = self { return flags & KeySlot.passwordFlagRequiresKeyFile != 0 }
+        return false
+    }
 
     public var kind: KeySlotKind? {
         switch self {

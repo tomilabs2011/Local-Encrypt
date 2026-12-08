@@ -76,10 +76,10 @@ public enum LocalEncryptVersion {
     public static let fileExtension = "lenc"
 }
 
-enum PathSafety {
+public enum PathSafety {
     /// Returns `name` if it is a safe, single path component; otherwise a cleaned-up
     /// version, or nil if nothing usable remains.
-    static func sanitizedFileName(_ name: String) -> String? {
+    public static func sanitizedFileName(_ name: String) -> String? {
         var cleaned = name
             .replacingOccurrences(of: "/", with: "_")
             .replacingOccurrences(of: "\0", with: "")

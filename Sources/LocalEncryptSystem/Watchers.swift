@@ -195,7 +195,12 @@ public final class FolderWatchService: @unchecked Sendable {
             if name.hasPrefix(".") || name.lowercased().hasSuffix(".lenc") || name.contains(".partial-") { continue }
             if name.hasSuffix(".download") || name.hasSuffix(".crdownload") || name.hasSuffix(".part") { continue }
             let path = folder.path + "/" + name
-            guard let st = try? POSIX.lstatInfo(path), st.type == .regular else { continue }
+            // attributesOfItem does not follow a final symlink: only real regular files are taken.
+            guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+                  (attrs[.type] as? FileAttributeType) == .typeRegular,
+                  let size = (attrs[.size] as? NSNumber)?.uint64Value,
+                  let mdate = attrs[.modificationDate] as? Date else { continue }
+            let st = (size: size, modified: mdate.timeIntervalSince1970)
             if let failedAt = failed[path], failedAt == st.modified { continue }
             let previous = lastSeen[path]
             lastSeen[path] = (st.size, st.modified)
